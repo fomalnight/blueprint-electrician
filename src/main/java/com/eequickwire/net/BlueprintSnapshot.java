@@ -13,8 +13,8 @@ import java.util.List;
  * Server -> client: everything the blueprint screen needs to draw the local grid.
  */
 public record BlueprintSnapshot(BlockPos center, int radius, boolean ignoreWireLength, String selectedWire,
-                                String selectedColor, String pinOffsets, List<Node> nodes, List<Link> links,
-                                List<WireOption> wires)
+                                String selectedColor, String layout, String pinOffsets, List<Node> nodes,
+                                List<Link> links, List<WireOption> wires)
         implements CustomPacketPayload {
 
     public static final int MAX_NODES = 1200;
@@ -41,6 +41,7 @@ public record BlueprintSnapshot(BlockPos center, int radius, boolean ignoreWireL
         buf.writeBoolean(snapshot.ignoreWireLength);
         buf.writeUtf(snapshot.selectedWire, 96);
         buf.writeUtf(snapshot.selectedColor, 32);
+        buf.writeUtf(snapshot.layout, 16);
         buf.writeUtf(snapshot.pinOffsets, 4096);
 
         buf.writeVarInt(snapshot.nodes.size());
@@ -79,6 +80,7 @@ public record BlueprintSnapshot(BlockPos center, int radius, boolean ignoreWireL
         boolean ignoreWireLength = buf.readBoolean();
         String selectedWire = buf.readUtf(96);
         String selectedColor = buf.readUtf(32);
+        String layout = buf.readUtf(16);
         String pinOffsets = buf.readUtf(4096);
 
         int nodeCount = Math.min(buf.readVarInt(), MAX_NODES);
@@ -113,7 +115,7 @@ public record BlueprintSnapshot(BlockPos center, int radius, boolean ignoreWireL
         }
 
         return new BlueprintSnapshot(center, radius, ignoreWireLength, selectedWire, selectedColor,
-                pinOffsets, nodes, links, wires);
+                layout, pinOffsets, nodes, links, wires);
     }
 
     @Override

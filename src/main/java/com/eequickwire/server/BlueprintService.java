@@ -66,7 +66,7 @@ public final class BlueprintService {
         String wire = stack.getOrDefault(QWComponents.BLUEPRINT_WIRE.get(), "");
         PacketDistributor.sendToPlayer(player,
                 build(player.serverLevel(), center, Mth.clamp(radius, MIN_RADIUS, MAX_RADIUS), wire,
-                        rememberedColor(player), rememberedPins(player)));
+                        rememberedColor(player), rememberedLayout(player), rememberedPins(player)));
     }
 
     public static void request(ServerPlayer player, BlueprintRequest payload) {
@@ -74,7 +74,7 @@ public final class BlueprintService {
         rememberRadius(player, radius);
         PacketDistributor.sendToPlayer(player,
                 build(player.serverLevel(), payload.center(), radius, rememberedWire(player),
-                        rememberedColor(player), rememberedPins(player)));
+                        rememberedColor(player), rememberedLayout(player), rememberedPins(player)));
     }
 
     public static void rememberWire(ServerPlayer player, String wireId) {
@@ -160,6 +160,18 @@ public final class BlueprintService {
         }
     }
 
+    public static void rememberLayout(ServerPlayer player, String layout) {
+        ItemStack stack = blueprintStack(player);
+        if (stack != null) {
+            stack.set(QWComponents.BLUEPRINT_LAYOUT.get(), "chip".equals(layout) ? "chip" : "rings");
+        }
+    }
+
+    private static String rememberedLayout(ServerPlayer player) {
+        ItemStack stack = blueprintStack(player);
+        return stack == null ? "rings" : stack.getOrDefault(QWComponents.BLUEPRINT_LAYOUT.get(), "rings");
+    }
+
     private static String rememberedColor(ServerPlayer player) {
         ItemStack stack = blueprintStack(player);
         return stack == null ? "" : stack.getOrDefault(QWComponents.BLUEPRINT_COLOR.get(), "");
@@ -178,7 +190,8 @@ public final class BlueprintService {
     }
 
     public static BlueprintSnapshot build(ServerLevel level, BlockPos center, int radius,
-                                          String selectedWire, String selectedColor, String pinOffsets) {
+                                          String selectedWire, String selectedColor, String layout,
+                                          String pinOffsets) {
         InfrastructureSavedData data = InfrastructureSavedData.load(level);
         long radiusSqr = (long) radius * radius;
 
@@ -233,6 +246,7 @@ public final class BlueprintService {
 
         return new BlueprintSnapshot(center, radius, QWConfig.ignoreWireLength.get(), selectedWire,
                 selectedColor == null ? "" : selectedColor,
+                layout == null || layout.isEmpty() ? "rings" : layout,
                 pinOffsets == null ? "" : pinOffsets, nodes, links, wireOptions());
     }
 
@@ -333,7 +347,7 @@ public final class BlueprintService {
         rememberWire(player, payload.wireId());
         PacketDistributor.sendToPlayer(player,
                 build(level, payload.center(), radiusOf(player), payload.wireId(),
-                        rememberedColor(player), rememberedPins(player)));
+                        rememberedColor(player), rememberedLayout(player), rememberedPins(player)));
 
         if (added > 0 || removed > 0 || tooLong > 0 || failed > 0) {
             player.displayClientMessage(Component.translatable(

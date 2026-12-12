@@ -63,6 +63,7 @@ public final class QWNetwork {
                     if (context.player() instanceof ServerPlayer player) {
                         BlueprintService.rememberWire(player, payload.wireId());
                         BlueprintService.rememberColor(player, payload.color());
+                        BlueprintService.rememberLayout(player, payload.layout());
                     }
                 }));
 

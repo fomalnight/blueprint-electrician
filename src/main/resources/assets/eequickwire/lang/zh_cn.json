@@ -34,7 +34,7 @@
   "quickwire.wire.1": "绝缘线",
   "quickwire.wire.2": "重绝缘线",
   "quickwire.blueprint.title": "电网蓝图",
-  "quickwire.blueprint.hint": "拖节点连线  |  右键节点出菜单  |  Shift+拖动引脚可任意摆放",
+  "quickwire.blueprint.hint": "拖节点连线  |  右键节点出菜单  |  Shift+拖动引脚可任意摆放（集成电路布局）",
   "quickwire.blueprint.low": "低",
   "quickwire.blueprint.high": "高",
   "quickwire.blueprint.apply": "应用",

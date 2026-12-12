@@ -37,6 +37,12 @@ public final class QWComponents {
                     .persistent(Codec.STRING)
                     .networkSynchronized(ByteBufCodecs.STRING_UTF8));
 
+    /** Layout picked in the blueprint ("rings" or "chip"), so reopening keeps it. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> BLUEPRINT_LAYOUT =
+            COMPONENTS.registerComponentType("blueprint_layout", builder -> builder
+                    .persistent(Codec.STRING)
+                    .networkSynchronized(ByteBufCodecs.STRING_UTF8));
+
     /** Pin offsets dragged inside the chip packages of the blueprint. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> BLUEPRINT_PINS =
             COMPONENTS.registerComponentType("blueprint_pins", builder -> builder

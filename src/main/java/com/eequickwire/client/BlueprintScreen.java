@@ -142,6 +142,11 @@ public class BlueprintScreen extends Screen {
     private double dragPinStartMouseX;
     private double dragPinStartMouseY;
     private int[] dragPinStartShift = NO_SHIFT;
+    /** Chip geometry captured when the drag starts, so it cannot change under the cursor. */
+    private double dragPinCenterX;
+    private double dragPinCenterY;
+    private double dragPinHalf;
+    private double dragPinHalfH;
     private int pinVersion;
     private final Map<LinkKey, Route> routes = new LinkedHashMap<>();
     private long routeStamp = Long.MIN_VALUE;
@@ -206,6 +211,7 @@ public class BlueprintScreen extends Screen {
         }
         String color = snapshot.selectedColor();
         this.wireColor = DyeColor.byName(color == null ? "" : color, null) == null ? "" : color;
+        this.layout = "chip".equals(snapshot.layout()) ? Layout.CHIP : Layout.RINGS;
         if (!wireDyeable(wireId)) {
             this.wireColor = "";
         }
@@ -245,6 +251,9 @@ public class BlueprintScreen extends Screen {
             pinVersion++;
             routeStamp = Long.MIN_VALUE;
             rebuildPlaced();
+            // 记住这个选择：下次打开蓝图还是同一套布局
+            PacketDistributor.sendToServer(new BlueprintPrefs(wireId, wireColor,
+                    layout == Layout.CHIP ? "chip" : "rings"));
         }).bounds(x, y + 4 * 22 + 4, SIDEBAR_W, 18).build();
         addRenderableWidget(layoutButton);
 
@@ -861,8 +870,12 @@ public class BlueprintScreen extends Screen {
         } else if (mouseY > height - 58 - EDGE_BAND) {
             dy = -(mouseY - (height - 58 - EDGE_BAND)) / (double) EDGE_BAND;
         }
-        panX += dx * 6.0;
-        panY += dy * 6.0;
+        // 越靠边越快，但整体放慢（原来固定 6px/帧，一碰边地图就飞了）。
+        dx = Mth.clamp(dx, -1.0, 1.0);
+        dy = Mth.clamp(dy, -1.0, 1.0);
+        double speed = 2.6;
+        panX += Math.copySign(dx * dx, dx) * speed;
+        panY += Math.copySign(dy * dy, dy) * speed;
     }
 
     /**
@@ -1335,7 +1348,7 @@ public class BlueprintScreen extends Screen {
                 right.sort(byBarycenter);
 
                 int perSide = Math.max(left.size(), right.size());
-                double gap = Mth.clamp(scale * 0.6, 6.0, 15.0);
+                double gap = Mth.clamp(scale * 0.6, 8.0, 16.0);
                 double halfH = Math.max(half * 0.72, (perSide - 1) * gap / 2.0 + 5.0);
                 for (int pass = 0; pass < 2; pass++) {
                     List<Node> side = pass == 0 ? left : right;
@@ -1360,6 +1373,18 @@ public class BlueprintScreen extends Screen {
                             // 位置 = 芯片中心 + 半宽千分比 × 当前半宽：芯片缩放时引脚同步缩放。
                             tipX = cx + shift[0] / 1000.0 * half;
                             tipY = cy + shift[1] / 1000.0 * half;
+                            // 存储值必须和画出来的位置一致：越界的老数据就地夹回去，
+                            // 否则"画的被夹住、存的还更大"，再拖就再也拖不动了。
+                            double limitX = (half + pinLen * 2.4) / half * 1000.0;
+                            double limitY = (halfH + gap) / half * 1000.0;
+                            double keptX = Mth.clamp(shift[0], -limitX, limitX);
+                            double keptY = Mth.clamp(shift[1], -limitY, limitY);
+                            if (Math.abs(keptX - shift[0]) > 0.5 || Math.abs(keptY - shift[1]) > 0.5) {
+                                shift = new int[]{(int) Math.round(keptX), (int) Math.round(keptY)};
+                                pinShift.put(NodeKey.of(node), shift);
+                                tipX = cx + shift[0] / 1000.0 * half;
+                                tipY = cy + shift[1] / 1000.0 * half;
+                            }
                         }
                         // Dragged pins may sit anywhere around the box, not just on its two sides.
                         tipX = Mth.clamp(tipX, cx - half - pinLen * 2.4, cx + half + pinLen * 2.4);
@@ -1600,7 +1625,8 @@ public class BlueprintScreen extends Screen {
                         if (wireButton != null) {
                             wireButton.setMessage(wireLabel());
                         }
-                        PacketDistributor.sendToServer(new BlueprintPrefs(wireId, wireColor));
+                        PacketDistributor.sendToServer(new BlueprintPrefs(wireId, wireColor,
+                            layout == Layout.CHIP ? "chip" : "rings"));
                         break;
                     }
                 }
@@ -1616,7 +1642,8 @@ public class BlueprintScreen extends Screen {
                         if (wireButton != null) {
                             wireButton.setMessage(wireLabel());
                         }
-                        PacketDistributor.sendToServer(new BlueprintPrefs(wireId, wireColor));
+                        PacketDistributor.sendToServer(new BlueprintPrefs(wireId, wireColor,
+                            layout == Layout.CHIP ? "chip" : "rings"));
                         break;
                     }
                 }
@@ -1647,7 +1674,7 @@ public class BlueprintScreen extends Screen {
 
         // Shift + drag moves a pin along its package side, which is how a messy package gets
         // tidied up after the automatic order was not good enough.
-        if (button == 0 && hasShiftDown()) {
+        if (button == 0 && hasShiftDown() && layout == Layout.CHIP) {
             Node pin = nodeAt(mouseX, mouseY);
             if (pin != null) {
                 dragPin = pin;
@@ -1657,6 +1684,7 @@ public class BlueprintScreen extends Screen {
                 // 也不会跳，之后缩放时引脚也不会从原位漂走。
                 Placed start = placedByKey.get(NodeKey.of(pin));
                 double refHalf = 0.0;
+                double refHalfH = 0.0;
                 double centerX = start == null ? mouseX : start.x();
                 double centerY = start == null ? mouseY : start.y();
                 double best = Double.MAX_VALUE;
@@ -1665,14 +1693,23 @@ public class BlueprintScreen extends Screen {
                     if (distance < best) {
                         best = distance;
                         refHalf = pack.half();
+                        refHalfH = pack.halfH();
                         centerX = pack.cx();
                         centerY = pack.cy();
                     }
                 }
                 if (refHalf <= 0.0) {
                     refHalf = Mth.clamp(scale * 1.2, 12.0, 46.0);
+                    refHalfH = refHalf * 0.72;
                 }
                 refHalf = Math.max(4.0, refHalf);
+                refHalfH = Math.max(4.0, refHalfH);
+                // 整个拖动过程中都用这组几何，绝不再按光标位置重新找芯片
+                //（否则引脚转着转着"最近的芯片"换了一个，角度就会来回跳）。
+                dragPinCenterX = centerX;
+                dragPinCenterY = centerY;
+                dragPinHalf = refHalf;
+                dragPinHalfH = refHalfH;
                 int[] existing = pinShift.get(NodeKey.of(pin));
                 if (existing != null && existing.length == 2) {
                     dragPinStartShift = existing.clone();
@@ -1742,27 +1779,54 @@ public class BlueprintScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (dragPin != null) {
-            // 位移按"芯片半宽的千分比"存，换算基准取这颗引脚所在芯片的 half。
-            Placed current = placedByKey.get(NodeKey.of(dragPin));
-            double refHalf = 0.0;
-            double best = Double.MAX_VALUE;
-            for (Pack pack : packs) {
-                double distance = Math.hypot(pack.cx() - (current == null ? mouseX : current.x()),
-                        pack.cy() - (current == null ? mouseY : current.y()));
-                if (distance < best) {
-                    best = distance;
-                    refHalf = pack.half();
+            double centerX = dragPinCenterX;
+            double centerY = dragPinCenterY;
+            double half = dragPinHalf > 0.0 ? dragPinHalf : Mth.clamp(scale * 1.2, 12.0, 46.0);
+            double halfH = dragPinHalfH > 0.0 ? dragPinHalfH : half * 0.72;
+
+            double pinLen = Mth.clamp(half * 0.32, 3.0, 10.0);
+            double gap = Mth.clamp(scale * 0.6, 8.0, 16.0);
+            double limitX = half + pinLen * 2.4;
+            double limitY = halfH + gap;
+            // 绝对定位：起点偏移 + 鼠标位移，拖动 1:1 跟手，也不会越拖越偏。
+            double targetX = centerX + dragPinStartShift[0] / 1000.0 * half
+                    + (mouseX - dragPinStartMouseX);
+            double targetY = centerY + dragPinStartShift[1] / 1000.0 * half
+                    + (mouseY - dragPinStartMouseY);
+            targetX = Mth.clamp(targetX, centerX - limitX, centerX + limitX);
+            targetY = Mth.clamp(targetY, centerY - limitY, centerY + limitY);
+            // 引脚之间留最小间距：两支叠在同一个角上，后一支就永远点不到了。
+            for (int iter = 0; iter < 8; iter++) {
+                boolean pushed = false;
+                for (Placed other : placed) {
+                    if (other.node() == dragPin) {
+                        continue;
+                    }
+                    double dx = targetX - other.x();
+                    double dy = targetY - other.y();
+                    double separation = Math.max(6.0, scale * 0.7) + 1.5;
+                    double d = Math.hypot(dx, dy);
+                    if (d >= separation) {
+                        continue;
+                    }
+                    if (d < 0.001) {
+                        dx = 0.0;
+                        dy = -1.0;
+                        d = 1.0;
+                    }
+                    targetX += dx / d * (separation - d);
+                    targetY += dy / d * (separation - d);
+                    pushed = true;
+                }
+                if (!pushed) {
+                    break;
                 }
             }
-            if (refHalf <= 0.0) {
-                refHalf = Mth.clamp(scale * 1.2, 12.0, 46.0);
-            }
-            refHalf = Math.max(4.0, refHalf);
+            targetX = Mth.clamp(targetX, centerX - limitX, centerX + limitX);
+            targetY = Mth.clamp(targetY, centerY - limitY, centerY + limitY);
             pinShift.put(NodeKey.of(dragPin), new int[]{
-                    dragPinStartShift[0]
-                            + (int) Math.round((mouseX - dragPinStartMouseX) * 1000.0 / refHalf),
-                    dragPinStartShift[1]
-                            + (int) Math.round((mouseY - dragPinStartMouseY) * 1000.0 / refHalf)});
+                    (int) Math.round((targetX - centerX) / half * 1000.0),
+                    (int) Math.round((targetY - centerY) / half * 1000.0)});
             pinVersion++;
             return true;
         }

@@ -34,7 +34,7 @@
   "quickwire.wire.1": "Insulated wire",
   "quickwire.wire.2": "Heavily insulated wire",
   "quickwire.blueprint.title": "Grid Blueprint",
-  "quickwire.blueprint.hint": "Drag node to node to wire  |  right-click a node for the menu  |  shift-drag any pin",
+  "quickwire.blueprint.hint": "Drag node to node to wire  |  right-click a node for the menu  |  shift-drag pins (IC layout)",
   "quickwire.blueprint.low": "low",
   "quickwire.blueprint.high": "high",
   "quickwire.blueprint.apply": "Apply",
