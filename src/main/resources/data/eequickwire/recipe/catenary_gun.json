@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "electroenergetics:catenary_holder" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:redstone" },
+    { "item": "electroenergetics:copper_wire" },
+    { "item": "electroenergetics:copper_wire" }
+  ],
+  "result": {
+    "id": "eequickwire:catenary_gun",
+    "count": 1
+  }
+}

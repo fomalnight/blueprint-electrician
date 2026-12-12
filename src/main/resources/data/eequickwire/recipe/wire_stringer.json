@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:stick" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "electroenergetics:copper_wire" },
+    { "item": "electroenergetics:copper_wire" }
+  ],
+  "result": {
+    "id": "eequickwire:wire_stringer",
+    "count": 1
+  }
+}

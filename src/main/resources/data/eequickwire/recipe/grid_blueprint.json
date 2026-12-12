@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:paper" },
+    { "item": "minecraft:paper" },
+    { "item": "minecraft:paper" },
+    { "item": "minecraft:blue_dye" },
+    { "item": "electroenergetics:copper_wire" }
+  ],
+  "result": {
+    "id": "eequickwire:grid_blueprint",
+    "count": 1
+  }
+}
