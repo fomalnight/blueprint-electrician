@@ -1375,8 +1375,8 @@ public class BlueprintScreen extends Screen {
                             tipY = cy + shift[1] / 1000.0 * half;
                             // 存储值必须和画出来的位置一致：越界的老数据就地夹回去，
                             // 否则"画的被夹住、存的还更大"，再拖就再也拖不动了。
-                            double limitX = (half + pinLen * 2.4) / half * 1000.0;
-                            double limitY = (halfH + gap) / half * 1000.0;
+                            double limitX = (half + pinLen * 3.2) / half * 1000.0;
+                            double limitY = (halfH + gap * 2.0) / half * 1000.0;
                             double keptX = Mth.clamp(shift[0], -limitX, limitX);
                             double keptY = Mth.clamp(shift[1], -limitY, limitY);
                             if (Math.abs(keptX - shift[0]) > 0.5 || Math.abs(keptY - shift[1]) > 0.5) {
@@ -1387,8 +1387,8 @@ public class BlueprintScreen extends Screen {
                             }
                         }
                         // Dragged pins may sit anywhere around the box, not just on its two sides.
-                        tipX = Mth.clamp(tipX, cx - half - pinLen * 2.4, cx + half + pinLen * 2.4);
-                        tipY = Mth.clamp(tipY, cy - halfH - gap, cy + halfH + gap);
+                        tipX = Mth.clamp(tipX, cx - half - pinLen * 3.2, cx + half + pinLen * 3.2);
+                        tipY = Mth.clamp(tipY, cy - halfH - gap * 2.0, cy + halfH + gap * 2.0);
                         Placed pin = pinAround(cx, cy, half, halfH, tipX, tipY, node);
                         placed.add(pin);
                         placedByKey.put(NodeKey.of(node), pin);
@@ -1786,42 +1786,14 @@ public class BlueprintScreen extends Screen {
 
             double pinLen = Mth.clamp(half * 0.32, 3.0, 10.0);
             double gap = Mth.clamp(scale * 0.6, 8.0, 16.0);
-            double limitX = half + pinLen * 2.4;
-            double limitY = halfH + gap;
+            double limitX = half + pinLen * 3.2;
+            double limitY = halfH + gap * 2.0;
             // 绝对定位：起点偏移 + 鼠标位移，拖动 1:1 跟手，也不会越拖越偏。
             double targetX = centerX + dragPinStartShift[0] / 1000.0 * half
                     + (mouseX - dragPinStartMouseX);
             double targetY = centerY + dragPinStartShift[1] / 1000.0 * half
                     + (mouseY - dragPinStartMouseY);
-            targetX = Mth.clamp(targetX, centerX - limitX, centerX + limitX);
-            targetY = Mth.clamp(targetY, centerY - limitY, centerY + limitY);
-            // 引脚之间留最小间距：两支叠在同一个角上，后一支就永远点不到了。
-            for (int iter = 0; iter < 8; iter++) {
-                boolean pushed = false;
-                for (Placed other : placed) {
-                    if (other.node() == dragPin) {
-                        continue;
-                    }
-                    double dx = targetX - other.x();
-                    double dy = targetY - other.y();
-                    double separation = Math.max(6.0, scale * 0.7) + 1.5;
-                    double d = Math.hypot(dx, dy);
-                    if (d >= separation) {
-                        continue;
-                    }
-                    if (d < 0.001) {
-                        dx = 0.0;
-                        dy = -1.0;
-                        d = 1.0;
-                    }
-                    targetX += dx / d * (separation - d);
-                    targetY += dy / d * (separation - d);
-                    pushed = true;
-                }
-                if (!pushed) {
-                    break;
-                }
-            }
+            // 只按方框范围做限制，不做任何"引脚互相排斥"，拖动完全 1:1 跟手。
             targetX = Mth.clamp(targetX, centerX - limitX, centerX + limitX);
             targetY = Mth.clamp(targetY, centerY - limitY, centerY + limitY);
             pinShift.put(NodeKey.of(dragPin), new int[]{
